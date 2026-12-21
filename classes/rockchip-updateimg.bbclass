@@ -70,6 +70,8 @@ loader2:uboot.img \
 uboot:uboot.img \
 uboot-env:uboot.env \
 uboot_env:RESERVED \
+trust:trust.img \
+boot:boot.img \
 v_storage:RESERVED \
 reserved:RESERVED \
 reserved1:RESERVED \
@@ -156,15 +158,31 @@ rockchip_updateimg_resolve_partition_image() {
     esac
 }
 
+# rkImageMaker writes the SoC tag into the update.img header. RK3399 MiniLoader
+# (RK3399MINIALL.ini) stores chip name RK330C, not RK3399. Passing 3399 still
+# produces an image, but the header tag becomes 3399 and RKDevTool will not
+# match a real RK3399 loader.
+rockchip_updateimg_normalize_soc() {
+    soc="$1"
+    case "${soc}" in
+        3399|RK3399|rk3399)
+            echo "330C"
+            ;;
+        *)
+            echo "${soc}"
+            ;;
+    esac
+}
+
 rockchip_updateimg_detect_soc() {
     loader="$1"
     if [ "${RK_UPDATEIMG_SOC}" != "auto" ] && [ -n "${RK_UPDATEIMG_SOC}" ]; then
-        echo "${RK_UPDATEIMG_SOC}"
+        rockchip_updateimg_normalize_soc "${RK_UPDATEIMG_SOC}"
         return
     fi
     soc=$(hexdump -s 21 -n 4 -e '4/1 "%c"' "${loader}" 2>/dev/null | rev)
     if [ -n "${soc}" ]; then
-        echo "${soc}"
+        rockchip_updateimg_normalize_soc "${soc}"
     fi
 }
 
@@ -292,7 +310,7 @@ rockchip_updateimg_check_blob_uint32_limit() {
         if [ ! -e "${img}" ]; then
             continue
         fi
-        file_size=$(stat -c%s "${img}" 2>/dev/null || stat -f%z "${img}")
+        file_size=$(stat -L -c%s "${img}" 2>/dev/null || stat -L -f%z "${img}")
         if [ "${file_size}" -gt "${limit}" ]; then
             bbfatal "Rockchip update.img: ${img} is ${file_size} bytes (>${limit}). afptool/RKDevTool truncate partition blobs at 4GiB (uint32); flash would succeed but corrupt the FS. Keep each packaged image under 4GiB (e.g. SCP large models after boot)."
         fi
@@ -319,6 +337,7 @@ rockchip_updateimg_check_partition_sizes() {
     for mapping in \
         "uboot:uboot.img" \
         "loader2:uboot.img" \
+        "trust:trust.img" \
         "boot:boot.img" \
         "misc:misc.img" \
         "rootfs:rootfs.img" \
@@ -334,7 +353,7 @@ rockchip_updateimg_check_partition_sizes() {
             continue
         fi
         max_bytes=$(awk -v s="${sectors}" 'BEGIN { printf "%d", s * 512 }')
-        file_size=$(stat -c%s "${img}" 2>/dev/null || stat -f%z "${img}")
+        file_size=$(stat -L -c%s "${img}" 2>/dev/null || stat -L -f%z "${img}")
         if [ "${file_size}" -gt "${max_bytes}" ]; then
             bbfatal "Rockchip update.img: ${img} is ${file_size} bytes but parameter partition '${part}' allows only ${max_bytes} bytes (${sectors} x 512B sectors). Enlarge '${part}' in RK_UPDATEIMG_PARAMETER_CMDLINE (e.g. boot: 0x10000=32MiB, 0x40000=128MiB) and move later partitions forward."
         fi
@@ -510,7 +529,7 @@ rockchip_updateimg_pack() {
 
     soc=$(rockchip_updateimg_detect_soc loader.bin)
     if [ -z "${soc}" ]; then
-        bbfatal "Cannot detect Rockchip SoC ID from loader.bin. Set RK_UPDATEIMG_SOC explicitly, for example RK_UPDATEIMG_SOC = \"350F\" for RK3506."
+        bbfatal "Cannot detect Rockchip SoC ID from loader.bin. Set RK_UPDATEIMG_SOC explicitly, for example RK_UPDATEIMG_SOC = \"350F\" for RK3506 or \"330C\" for RK3399."
     fi
 
     PSEUDO_DISABLED=1 ${STAGING_BINDIR_NATIVE}/rkImageMaker -RK${soc} loader.bin update.raw.img "${RK_UPDATEIMG_OUTPUT}" -os_type:${RK_UPDATEIMG_OS_TYPE} || bbfatal "rkImageMaker failed while creating ${RK_UPDATEIMG_OUTPUT}"

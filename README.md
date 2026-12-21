@@ -51,6 +51,8 @@ RK_UPDATEIMG_REQUIRED_IMAGES = "loader.bin idblock.img uboot.img rootfs.img"
 板级需部署 MiniLoader（示例：`rockchip-rkbin` + `boot_merger`）以及 U-Boot 的 `idbloader.img` / `u-boot.itb`。
 
 > **RK3506**：loader 内 SoC tag 为 **`350F`**。保持 `RK_UPDATEIMG_SOC = "auto"`，勿写 `RK35`。
+>
+> **RK3399**：`RK3399MINIALL.ini` 的芯片名是 **`RK330C`**，MiniLoader 文件头 magic 为 `BOOT`。`auto` 会读到 `330C`。如果手动写成 `3399`，本层会改回 `330C`，否则 `update.img` 头里的芯片标签会变成 `3399`，RKDevTool 对不上真机 loader。
 
 ## GPT + New IDB（RK3588）
 
@@ -75,7 +77,7 @@ RK_UPDATEIMG_REQUIRED_IMAGES = "loader.bin idblock.img uboot.img rootfs.img"
 | 变量 | 默认 | 说明 |
 |------|------|------|
 | `RK_UPDATEIMG_ENABLE` | `1` | 是否生成 update.img |
-| `RK_UPDATEIMG_SOC` | `auto` | 从 MiniLoader 偏移 21 读；RK3506=`350F`，RK3588=`3588` |
+| `RK_UPDATEIMG_SOC` | `auto` | 从 MiniLoader 偏移 21 读；RK3506=`350F`，RK3588=`3588`，RK3399=`330C` |
 | `RK_UPDATEIMG_FLASH_IDBLOCK` | `1` | 用 `idblock` 写冷启动 IDB |
 | `RK_UPDATEIMG_IDBLOCK_CANDIDATES` | `idbloader.img idblock.img` | 优先 meta-rockchip SPL 名 |
 | `RK_UPDATEIMG_PARAMETER_MODE` | `gpt` | 从 WIC GPT 生成 parameter |
@@ -83,7 +85,27 @@ RK_UPDATEIMG_REQUIRED_IMAGES = "loader.bin idblock.img uboot.img rootfs.img"
 | `RK_UPDATEIMG_OPTIONAL_IMAGES` | `trust.img` | 缺失仅提示 |
 | `RK_UPDATEIMG_CHECK_PARTITION_FIT` | `1` | 镜像是否塞进分区 |
 
-默认 `RK_UPDATEIMG_PARTITION_IMAGE_MAP` 已覆盖 `rockchip.wks` 的 `loader1`/`loader2`/`rootfsA` 等名。
+默认 `RK_UPDATEIMG_PARTITION_IMAGE_MAP` 已覆盖 `rockchip.wks` 的 `loader1`/`loader2`/`rootfsA`，以及 RK3399 厂家布局里的 `trust`/`boot`。
+
+## RK3399 厂家布局
+
+RK3399 官方 Linux SDK 的 parameter 从 `uboot@0x4000` 起，并带独立 `trust` 分区：
+
+```
+uboot@0x4000, trust@0x6000, misc, boot, rootfs
+```
+
+对应产物：
+
+| 分区 | 文件 |
+|------|------|
+| MiniLoader | `loader.bin`（`RK3399MINIALL.ini`，芯片标签 `330C`） |
+| `uboot` | `uboot.img` |
+| `trust` | `trust.img` |
+| `boot` | `boot.img` |
+| `rootfs` | `rootfs.img` |
+
+这类布局通常由 MiniLoader 在升级时写入 IDB，板级可设 `RK_UPDATEIMG_FLASH_IDBLOCK = "0"`，不要把 `idbloader.img` 当成 `loader.bin`。
 
 ## 输出
 

@@ -12,6 +12,7 @@ SSTATE_ALLOW_OVERLAP_FILES += " \
     ${DEPLOY_DIR_IMAGE}/loader.bin \
     ${DEPLOY_DIR_IMAGE}/idblock.img \
     ${DEPLOY_DIR_IMAGE}/boot.img \
+    ${DEPLOY_DIR_IMAGE}/trust.img \
 "
 
 IMAGE_POSTPROCESS_COMMAND:append = " rockchip_link_rootfs_image;"
