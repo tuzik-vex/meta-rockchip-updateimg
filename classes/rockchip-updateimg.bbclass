@@ -93,6 +93,22 @@ rockchip_updateimg_hex_to_dec() {
     printf "%d" "$1"
 }
 
+rockchip_updateimg_newest_file() {
+    newest=""
+    newest_mtime=-1
+    for path in "$@"; do
+        if [ -z "${path}" ] || [ ! -e "${path}" ]; then
+            continue
+        fi
+        mtime=$(stat -L -c %Y "${path}" 2>/dev/null || stat -L -f %m "${path}")
+        if [ "${mtime}" -gt "${newest_mtime}" ]; then
+            newest_mtime=${mtime}
+            newest="${path}"
+        fi
+    done
+    echo "${newest}"
+}
+
 rockchip_updateimg_find_file() {
     result_var="$1"
     shift
@@ -221,7 +237,12 @@ rockchip_updateimg_gen_parameter() {
         echo "# IMAGE_NAME: ${RK_UPDATEIMG_OUTPUT}" > "${out}"
     fi
     echo "FIRMWARE_VER: ${RK_UPDATEIMG_FIRMWARE_VER}" >> "${out}"
-    echo "TYPE: ${RK_UPDATEIMG_TABLE_TYPE}" >> "${out}"
+    # TYPE: GPT makes RKDevTool write a GPT through DirectLBA. RK3288 MiniLoader
+    # used here does not advertise DirectLBA, so an empty table type omits the line
+    # and the tool writes a legacy parameter table instead.
+    if [ -n "${RK_UPDATEIMG_TABLE_TYPE}" ]; then
+        echo "TYPE: ${RK_UPDATEIMG_TABLE_TYPE}" >> "${out}"
+    fi
 
     if [ -n "${RK_UPDATEIMG_PARAMETER_CMDLINE}" ]; then
         echo "CMDLINE: ${RK_UPDATEIMG_PARAMETER_CMDLINE}" >> "${out}"
@@ -376,21 +397,31 @@ rockchip_updateimg_prepare_misc() {
 
 rockchip_updateimg_prepare_files() {
     cd "${IMGDEPLOYDIR}"
+    # Previous packs copy boot artifacts here. Drop those copies so a rebuilt
+    # loader or U-Boot in DEPLOY_DIR_IMAGE is picked up on the next pack.
+    rm -f loader.bin uboot.img trust.img boot.img idblock.img
 
     rockchip_updateimg_prepare_misc
 
     rockchip_updateimg_find_file loader_src ${RK_UPDATEIMG_LOADER_CANDIDATES}
-    if [ -z "${loader_src}" ] || [ ! -e "${loader_src}" ]; then
-        loader_src=$(ls -1 "${DEPLOY_DIR_IMAGE}"/loader.bin-* 2>/dev/null | head -1)
+    loader_newest=$(rockchip_updateimg_newest_file "${DEPLOY_DIR_IMAGE}"/loader.bin "${DEPLOY_DIR_IMAGE}"/loader.bin-*)
+    if [ -n "${loader_newest}" ]; then
+        loader_src="${loader_newest}"
     fi
     rockchip_updateimg_find_file uboot_src ${RK_UPDATEIMG_UBOOT_CANDIDATES}
-    if [ -z "${uboot_src}" ] || [ ! -e "${uboot_src}" ]; then
-        uboot_src=$(ls -1 "${DEPLOY_DIR_IMAGE}"/uboot.img* "${DEPLOY_DIR_IMAGE}"/uboot*.img "${DEPLOY_DIR_IMAGE}"/u-boot*.img "${DEPLOY_DIR_IMAGE}"/u-boot*.itb 2>/dev/null | head -1)
+    uboot_newest=$(rockchip_updateimg_newest_file "${DEPLOY_DIR_IMAGE}"/uboot.img "${DEPLOY_DIR_IMAGE}"/uboot.img-* "${DEPLOY_DIR_IMAGE}"/u-boot.img "${DEPLOY_DIR_IMAGE}"/u-boot.itb)
+    if [ -n "${uboot_newest}" ]; then
+        uboot_src="${uboot_newest}"
     fi
     rockchip_updateimg_find_file boot_src ${RK_UPDATEIMG_BOOT_CANDIDATES}
+    boot_newest=$(rockchip_updateimg_newest_file "${DEPLOY_DIR_IMAGE}"/boot.img "${DEPLOY_DIR_IMAGE}"/boot.img-*)
+    if [ -n "${boot_newest}" ]; then
+        boot_src="${boot_newest}"
+    fi
     rockchip_updateimg_find_file trust_src ${RK_UPDATEIMG_TRUST_CANDIDATES}
-    if [ -z "${trust_src}" ] || [ ! -e "${trust_src}" ]; then
-        trust_src=$(ls -1 "${DEPLOY_DIR_IMAGE}"/trust.img* 2>/dev/null | head -1)
+    trust_newest=$(rockchip_updateimg_newest_file "${DEPLOY_DIR_IMAGE}"/trust.img "${DEPLOY_DIR_IMAGE}"/trust.img-*)
+    if [ -n "${trust_newest}" ]; then
+        trust_src="${trust_newest}"
     fi
     rockchip_updateimg_find_file idblock_src ${RK_UPDATEIMG_IDBLOCK_CANDIDATES}
     if [ -z "${idblock_src}" ] || [ ! -e "${idblock_src}" ]; then
@@ -500,7 +531,7 @@ rockchip_updateimg_gen_package_file() {
     fi
     printf 'parameter\tparameter\n' >> "${out}"
 
-    grep -oE '\([^)^:]*' parameter | tr -d '(' | sed 's/:grow$//' | while read name; do
+    grep -oE '\([^)^:]*' parameter | tr -d '(' | sed 's/:grow$//' | awk 'NF && !seen[$0]++' | while read name; do
         [ -n "${name}" ] || continue
         image=$(rockchip_updateimg_resolve_partition_image "${name}")
         if [ "${omit_early}" = "1" ]; then
