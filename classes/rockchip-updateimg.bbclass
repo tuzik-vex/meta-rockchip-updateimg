@@ -381,10 +381,13 @@ rockchip_updateimg_prepare_files() {
     fi
     rockchip_updateimg_find_file uboot_src ${RK_UPDATEIMG_UBOOT_CANDIDATES}
     if [ -z "${uboot_src}" ] || [ ! -e "${uboot_src}" ]; then
-        uboot_src=$(ls -1 "${DEPLOY_DIR_IMAGE}"/uboot*.img "${DEPLOY_DIR_IMAGE}"/u-boot*.img "${DEPLOY_DIR_IMAGE}"/u-boot*.itb 2>/dev/null | head -1)
+        uboot_src=$(ls -1 "${DEPLOY_DIR_IMAGE}"/uboot.img* "${DEPLOY_DIR_IMAGE}"/uboot*.img "${DEPLOY_DIR_IMAGE}"/u-boot*.img "${DEPLOY_DIR_IMAGE}"/u-boot*.itb 2>/dev/null | head -1)
     fi
     rockchip_updateimg_find_file boot_src ${RK_UPDATEIMG_BOOT_CANDIDATES}
     rockchip_updateimg_find_file trust_src ${RK_UPDATEIMG_TRUST_CANDIDATES}
+    if [ -z "${trust_src}" ] || [ ! -e "${trust_src}" ]; then
+        trust_src=$(ls -1 "${DEPLOY_DIR_IMAGE}"/trust.img* 2>/dev/null | head -1)
+    fi
     rockchip_updateimg_find_file idblock_src ${RK_UPDATEIMG_IDBLOCK_CANDIDATES}
     if [ -z "${idblock_src}" ] || [ ! -e "${idblock_src}" ]; then
         idblock_src=$(ls -1 "${DEPLOY_DIR_IMAGE}"/idbloader.img* "${DEPLOY_DIR_IMAGE}"/idblock.img* 2>/dev/null | head -1)
