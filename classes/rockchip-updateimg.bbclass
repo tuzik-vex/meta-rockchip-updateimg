@@ -158,15 +158,19 @@ rockchip_updateimg_resolve_partition_image() {
     esac
 }
 
-# rkImageMaker writes the SoC tag into the update.img header. RK3399 MiniLoader
-# (RK3399MINIALL.ini) stores chip name RK330C, not RK3399. Passing 3399 still
-# produces an image, but the header tag becomes 3399 and RKDevTool will not
-# match a real RK3399 loader.
+# rkImageMaker writes the SoC tag into the update.img header.
+# RK3399 MiniLoader (RK3399MINIALL.ini) stores chip name RK330C, not RK3399.
+# RK3288 MiniLoader (RK3288MINIALL.ini) stores chip name RK320A, not RK3288.
+# Passing 3399 or 3288 still produces an image, but the header tag will not
+# match the real loader.
 rockchip_updateimg_normalize_soc() {
     soc="$1"
     case "${soc}" in
         3399|RK3399|rk3399)
             echo "330C"
+            ;;
+        3288|RK3288|rk3288)
+            echo "320A"
             ;;
         *)
             echo "${soc}"
@@ -532,7 +536,7 @@ rockchip_updateimg_pack() {
 
     soc=$(rockchip_updateimg_detect_soc loader.bin)
     if [ -z "${soc}" ]; then
-        bbfatal "Cannot detect Rockchip SoC ID from loader.bin. Set RK_UPDATEIMG_SOC explicitly, for example RK_UPDATEIMG_SOC = \"350F\" for RK3506 or \"330C\" for RK3399."
+        bbfatal "Cannot detect Rockchip SoC ID from loader.bin. Set RK_UPDATEIMG_SOC explicitly, for example RK_UPDATEIMG_SOC = \"350F\" for RK3506, \"330C\" for RK3399, or \"320A\" for RK3288."
     fi
 
     PSEUDO_DISABLED=1 ${STAGING_BINDIR_NATIVE}/rkImageMaker -RK${soc} loader.bin update.raw.img "${RK_UPDATEIMG_OUTPUT}" -os_type:${RK_UPDATEIMG_OS_TYPE} || bbfatal "rkImageMaker failed while creating ${RK_UPDATEIMG_OUTPUT}"

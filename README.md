@@ -53,6 +53,8 @@ RK_UPDATEIMG_REQUIRED_IMAGES = "loader.bin idblock.img uboot.img rootfs.img"
 > **RK3506**：loader 内 SoC tag 为 **`350F`**。保持 `RK_UPDATEIMG_SOC = "auto"`，勿写 `RK35`。
 >
 > **RK3399**：`RK3399MINIALL.ini` 的芯片名是 **`RK330C`**，MiniLoader 文件头 magic 为 `BOOT`。`auto` 会读到 `330C`。如果手动写成 `3399`，本层会改回 `330C`，否则 `update.img` 头里的芯片标签会变成 `3399`，RKDevTool 对不上真机 loader。
+>
+> **RK3288**：`RK3288MINIALL.ini` 的芯片名是 **`RK320A`**，MiniLoader 文件头 magic 为 `BOOT`。`auto` 会读到 `320A`。如果手动写成 `3288`，本层会改回 `320A`，否则 `update.img` 头里的芯片标签会变成 `3288`，RKDevTool 对不上真机 loader。
 
 ## GPT + New IDB（RK3588）
 
@@ -77,7 +79,7 @@ RK_UPDATEIMG_REQUIRED_IMAGES = "loader.bin idblock.img uboot.img rootfs.img"
 | 变量 | 默认 | 说明 |
 |------|------|------|
 | `RK_UPDATEIMG_ENABLE` | `1` | 是否生成 update.img |
-| `RK_UPDATEIMG_SOC` | `auto` | 从 MiniLoader 偏移 21 读；RK3506=`350F`，RK3588=`3588`，RK3399=`330C` |
+| `RK_UPDATEIMG_SOC` | `auto` | 从 MiniLoader 偏移 21 读；RK3506=`350F`，RK3588=`3588`，RK3399=`330C`，RK3288=`320A` |
 | `RK_UPDATEIMG_FLASH_IDBLOCK` | `1` | 用 `idblock` 写冷启动 IDB |
 | `RK_UPDATEIMG_IDBLOCK_CANDIDATES` | `idbloader.img idblock.img` | 优先 meta-rockchip SPL 名 |
 | `RK_UPDATEIMG_PARAMETER_MODE` | `gpt` | 从 WIC GPT 生成 parameter |
@@ -100,6 +102,26 @@ uboot@0x4000, trust@0x6000, misc, boot, rootfs
 | 分区 | 文件 |
 |------|------|
 | MiniLoader | `loader.bin`（`RK3399MINIALL.ini`，芯片标签 `330C`） |
+| `uboot` | `uboot.img` |
+| `trust` | `trust.img` |
+| `boot` | `boot.img` |
+| `rootfs` | `rootfs.img` |
+
+这类布局通常由 MiniLoader 在升级时写入 IDB，板级可设 `RK_UPDATEIMG_FLASH_IDBLOCK = "0"`，不要把 `idbloader.img` 当成 `loader.bin`。
+
+## RK3288 厂家布局
+
+RK3288 官方 Linux SDK 的 parameter 同样从 `uboot@0x4000` 起，并带独立 `trust` 分区：
+
+```
+uboot@0x4000, trust@0x6000, misc@0x8000, boot@0xa000, rootfs
+```
+
+对应产物：
+
+| 分区 | 文件 |
+|------|------|
+| MiniLoader | `loader.bin`（`RK3288MINIALL.ini`，芯片标签 `320A`） |
 | `uboot` | `uboot.img` |
 | `trust` | `trust.img` |
 | `boot` | `boot.img` |
